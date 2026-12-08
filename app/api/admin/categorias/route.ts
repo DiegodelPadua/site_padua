@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { verificarAdministrador } from "../../../../src/utils/adminAuth";
+import { origemRequisicaoPermitida } from "../../../../src/utils/origemRequisicao";
 
 /* =========================================================
    API ADMINISTRATIVA DE CATEGORIAS - PÁDUA
@@ -63,10 +64,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Bloqueia requisições de outras origens.
-    const origem = request.headers.get("origin");
-    const origemEsperada = new URL(request.url).origin;
-
-    if (!origem || origem !== origemEsperada) {
+    if (!origemRequisicaoPermitida(request)) {
       return NextResponse.json(
         { erro: "Origem da requisição não autorizada." },
         { status: 403 }

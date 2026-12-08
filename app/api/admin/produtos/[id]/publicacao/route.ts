@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "../../../../../../lib/prisma";
 import { verificarAdministrador } from "../../../../../../src/utils/adminAuth";
+import { capacidadePorCategoria } from "../../../../../../src/services/embalagemFreteService";
 
 /* =========================================================
    PÁDUA CULTURE — PUBLICAÇÃO DE PRODUTOS
@@ -125,6 +126,17 @@ export async function PATCH(
        ===================================================== */
 
     if (publicar) {
+      if (
+        !Number.isSafeInteger(produto.pesoGramas) ||
+        produto.pesoGramas === null ||
+        produto.pesoGramas <= 0 ||
+        capacidadePorCategoria(produto.categoria.slug.toLowerCase().trim()) === null
+      ) {
+        return NextResponse.json(
+          { erro: "Cadastre um peso válido e uma categoria com embalagem de frete configurada antes de publicar." },
+          { status: 400 }
+        );
+      }
       if (!produto.categoria.ativa) {
         return NextResponse.json(
           { erro: "A categoria do produto está inativa." },

@@ -70,14 +70,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch {
-      localStorage.removeItem("padua-cart");
+      // Navegadores podem bloquear tanto leitura como exclusão.
+      try { localStorage.removeItem("padua-cart"); } catch { /* Sacola em memória. */ }
     } finally {
       setLoaded(true);
     }
   }, []);
 
   useEffect(() => {
-    if (loaded) localStorage.setItem("padua-cart", JSON.stringify(items));
+    if (loaded) {
+      try { localStorage.setItem("padua-cart", JSON.stringify(items)); }
+      catch { /* Sem armazenamento disponível, mantém a sacola em memória. */ }
+    }
   }, [items, loaded]);
 
   function addItem(item: CartItem): boolean {

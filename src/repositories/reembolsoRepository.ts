@@ -212,7 +212,7 @@ export async function registrarTentativaReembolso(
         pedidoId: prova.pedidoId,
         status: base.pedido.status,
         descricao:
-          `Reembolso integral de teste #${tentativa.id} iniciado pelo administrador #${administradorId}. Resultado exige confirmação do provedor. Estoque mantido.`,
+          `Reembolso integral #${tentativa.id} iniciado pelo administrador #${administradorId}. Resultado exige confirmação do provedor. Estoque mantido.`,
       },
     });
 
@@ -336,7 +336,7 @@ export async function confirmarReembolsoNoBanco(
         pedidoId: prova.pedidoId,
         status: "CANCELADO",
         descricao:
-          `Reembolso integral de teste #${r.id} confirmado no Mercado Pago pelo administrador #${administradorId}. Pedido cancelado. Estoque não reposto; conferir separação ou devolução física.`,
+          `Reembolso integral #${r.id} confirmado no Mercado Pago pelo administrador #${administradorId}. Pedido cancelado. Estoque não reposto; conferir separação ou devolução física.`,
       },
     });
 

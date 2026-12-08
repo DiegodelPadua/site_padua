@@ -307,7 +307,8 @@ export async function registrarPedido(
    Toda a operação ocorre dentro da transação.
    ===================================================== */
 
-for (const item of dados.itens) {
+// Mantém a mesma ordem de bloqueio em compras simultâneas com várias peças.
+for (const item of [...dados.itens].sort((a, b) => a.varianteId - b.varianteId)) {
   // Confere se a quantidade solicitada é válida.
   if (
     !Number.isSafeInteger(item.quantidade) ||

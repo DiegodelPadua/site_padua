@@ -1,3 +1,4 @@
+import { lerJsonLimitado, RequisicaoJsonError } from "../utils/lerJsonLimitado";
 
 /* =========================================================
    PEDIDO CONTROLLER - PÁDUA CULTURE
@@ -158,17 +159,7 @@ export async function criarPedidoController(
        5. VALIDAR O CORPO DA REQUISIÇÃO
        ===================================================== */
 
-    let body: unknown;
-
-    try {
-      // Lê os dados enviados pelo checkout.
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { erro: "JSON inválido." },
-        { status: 400 }
-      );
-    }
+    const body: unknown = await lerJsonLimitado(request);
 
     // Exige um objeto JSON válido.
     if (
@@ -224,7 +215,7 @@ export async function criarPedidoController(
        ===================================================== */
 
     // Erros esperados das regras de negócio.
-    if (error instanceof PedidoServiceError) {
+    if (error instanceof PedidoServiceError || error instanceof RequisicaoJsonError) {
       return NextResponse.json(
         { erro: error.message },
         { status: error.status }

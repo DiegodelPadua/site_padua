@@ -1,4 +1,6 @@
 import { Prisma } from "@prisma/client";
+import { obterConfiguracaoMercadoPago, consultarContaMercadoPago, conferirAmbienteOrder } from "./mercadoPagoAmbienteService";
+
 
 import {
   validarConsultaOrderMercadoPago,
@@ -11,25 +13,7 @@ import {
 const api = "https://api.mercadopago.com";
 
 function configuracao() {
-  if (
-    process.env.MERCADO_PAGO_CHECKOUT_MODO !==
-    "teste"
-  ) {
-    throw new CancelamentoError(
-      "Reembolsos liberados somente no modo de teste."
-    );
-  }
-
-  const token =
-    process.env.MERCADO_PAGO_ACCESS_TOKEN;
-
-  if (!token) {
-    throw new CancelamentoError(
-      "Credencial de teste não configurada."
-    );
-  }
-
-  return token;
+  return obterConfiguracaoMercadoPago().token;
 }
 
 function objeto(
@@ -111,7 +95,7 @@ export function extrairConsultaReembolso(
   );
 
   const ajustesExtras =
-    order.possuiAjustesFinanceiros ||
+    lista(bruto.refunds).length > 0 || lista(bruto.chargebacks).length > 0 ||
     lista(grupo.chargebacks).length > 0 ||
     lista(grupo.payments).some((item) => {
       const t = objeto(item);
@@ -129,93 +113,25 @@ export function extrairConsultaReembolso(
   };
 }
 
-export async function consultarOrderParaReembolso(
-  orderId: string
-) {
+export async function consultarOrderParaReembolso(orderId: string) {
   const token = configuracao();
-
-  if (
-    !/^ORDTST[A-Za-z0-9_-]{1,100}$/.test(
-      orderId
-    )
-  ) {
-    throw new CancelamentoError(
-      "Esta etapa aceita somente Orders de teste (ORDTST)."
-    );
+  if (obterConfiguracaoMercadoPago().modo === "producao" && /^ORDTST/i.test(orderId)) {
+    throw new CancelamentoError("Order de teste não pode ser usada no ambiente de produção.");
   }
-
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/json",
-  };
-
-  const [resposta, contaResposta] =
-    await Promise.all([
-      fetch(
-        `${api}/v1/orders/${encodeURIComponent(orderId)}`,
-        {
-          headers,
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(15000),
-        }
-      ),
-
-      fetch(`${api}/users/me`, {
-        headers,
-        cache: "no-store",
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-      }),
-    ]);
-
-  if (!resposta.ok || !contaResposta.ok) {
-    throw new CancelamentoError(
-      "Não foi possível consultar a Order e a conta de teste.",
-      503
-    );
+  if (!/^ORD[A-Za-z0-9_-]{1,100}$/.test(orderId)) {
+    throw new CancelamentoError("Identificador da Order inválido.");
   }
-
-  const [corpo, contaCorpo]: unknown[] =
-    await Promise.all([
-      resposta.json(),
-      contaResposta.json(),
-    ]);
-
-  const conta = objeto(contaCorpo);
-
-  const vendedorId =
-    typeof conta.id === "string" &&
-    /^[1-9]\d*$/.test(conta.id)
-      ? conta.id
-      : typeof conta.id === "number" &&
-          Number.isSafeInteger(conta.id) &&
-          conta.id > 0
-        ? String(conta.id)
-        : null;
-
-  const order = extrairConsultaReembolso(
-    corpo,
-    orderId
-  );
-
-  if (
-    !vendedorId ||
-    conta.site_id !== "MLB" ||
-    !Array.isArray(conta.tags) ||
-    !conta.tags.includes("test_user") ||
-    order.vendedorId !== vendedorId ||
-    order.liveMode === true
-  ) {
-    throw new CancelamentoError(
-      "A Order e o vendedor precisam pertencer ao ambiente brasileiro de teste."
-    );
-  }
-
-  return {
-    ...order,
-    vendedorId,
-  };
+  const [resposta, conta] = await Promise.all([
+    fetch(`${api}/v1/orders/${encodeURIComponent(orderId)}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+    }),
+    consultarContaMercadoPago(),
+  ]);
+  if (!resposta.ok) throw new CancelamentoError("Não foi possível consultar a Order.", 503);
+  const order = extrairConsultaReembolso(await resposta.json(), orderId);
+  conferirAmbienteOrder(order, conta.vendedorId);
+  return { ...order, vendedorId: conta.vendedorId };
 }
 
 export function mesmoValor(
@@ -240,9 +156,12 @@ export async function enviarReembolsoIntegral(
   chave: string
 ) {
   const token = configuracao();
+  if (obterConfiguracaoMercadoPago().modo === "producao" && /^ORDTST/i.test(orderId)) {
+    throw new CancelamentoError("Order de teste não pode ser usada no ambiente de produção.");
+  }
 
   if (
-    !/^ORDTST[A-Za-z0-9_-]{1,100}$/.test(
+    !/^ORD[A-Za-z0-9_-]{1,100}$/.test(
       orderId
     ) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
