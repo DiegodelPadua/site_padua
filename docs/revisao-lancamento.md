@@ -20,6 +20,7 @@ O caminho para a primeira venda é concluir a configuração de produção e val
 | Média | Respostas de autenticação sem política explícita de cache privado | `Cache-Control: private, no-store` e `Vary: Cookie` |
 | Média | Falha de acesso ao localStorage podia derrubar a sacola | Leitura/exclusão/escrita protegidas; sacola continua em memória |
 | Média | Pedidos concorrentes com várias variantes podiam bloquear linhas em ordens diferentes | Reserva de variantes ordenada por ID, mantendo transação e atualização condicional de saldo |
+| Média | Workflow `deploy.yml` vazio gerava falha de GitHub Actions | Arquivo vazio removido; CI de validação adicionada, sem substituir a implantação automática da Hostinger |
 | Baixa | Idioma e metadados do template, página 404 genérica | `pt-BR`, título/descrição da loja e 404 com retorno à loja |
 
 ## Áreas verificadas
