@@ -12,6 +12,7 @@
    ========================================================= */
 
 import { Prisma } from "@prisma/client";
+import { obterConfiguracaoMercadoPago, conferirAmbienteOrder } from "./mercadoPagoAmbienteService";
 
 const MERCADO_PAGO_API =
   "https://api.mercadopago.com/v1/orders";
@@ -116,6 +117,11 @@ export function validarRespostaCriacaoOrderMercadoPago(
   }
 
   const order = resultado as Record<string, unknown>;
+  const cfg = obterConfiguracaoMercadoPago();
+  if (cfg.modo === "producao" && (order.user_id == null || String(order.user_id) !== cfg.vendedorEsperado || order.live_mode === false || /^ORDTST/i.test(String(order.id)))) {
+    throw new Error("A criação não corresponde à conta e ao ambiente de produção.");
+  }
+  if (cfg.modo === "teste" && order.live_mode === true) throw new Error("Order real recebida no modo de teste.");
 
   // Exige o fluxo Checkout Pro e o vínculo com o pedido oficial.
   if (
@@ -199,8 +205,7 @@ export async function criarOrderMercadoPago(
      1. VALIDAR CONFIGURAÇÃO
      ===================================================== */
 
-  const accessToken =
-    process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  const accessToken = obterConfiguracaoMercadoPago().token;
 
   if (!accessToken) {
     throw new Error(
@@ -398,6 +403,7 @@ export async function criarOrderMercadoPago(
       // Essas páginas informam o resultado ao cliente,
       // mas não confirmam pagamentos no banco de dados.
       config: {
+        payment_method: { not_allowed_types: ["ticket", "atm"] },
         online: {
           success_url:
             "https://paduaculture.com.br/pagamento/sucesso",
@@ -474,8 +480,7 @@ export async function consultarOrderMercadoPago(
   }
 
   // 2. Recupera a credencial somente no servidor.
-  const accessToken =
-    process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  const accessToken = obterConfiguracaoMercadoPago().token;
 
   if (!accessToken) {
     throw new Error(
@@ -506,7 +511,11 @@ export async function consultarOrderMercadoPago(
   }
 
   const corpo: unknown = await resposta.json();
-  return validarConsultaOrderMercadoPago(corpo, orderId);
+  const order = validarConsultaOrderMercadoPago(corpo, orderId);
+  const cfg = obterConfiguracaoMercadoPago();
+  if (cfg.modo === "producao") conferirAmbienteOrder(order, cfg.vendedorEsperado!);
+  else if (order.liveMode === true) throw new Error("Order real recebida no modo de teste.");
+  return order;
 }
 
 /* =========================================================
@@ -675,6 +684,18 @@ export function validarConsultaOrderMercadoPago(
 
       if (ajustes.length > 0) {
         possuiAjustesFinanceiros = true;
+      }
+    }
+  }
+
+  if (resultado.transactions !== undefined) {
+    const grupo = objetoConsulta(resultado.transactions);
+    for (const campo of ["refunds", "chargebacks"] as const) {
+      const ajustes = grupo[campo];
+      if (ajustes !== undefined) {
+        if (!Array.isArray(ajustes)) throw new Error("Ajustes financeiros inválidos na Order.");
+        ajustes.forEach(objetoConsulta);
+        if (ajustes.length > 0) possuiAjustesFinanceiros = true;
       }
     }
   }

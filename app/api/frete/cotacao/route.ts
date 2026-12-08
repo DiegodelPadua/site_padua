@@ -1,3 +1,4 @@
+import { lerJsonLimitado, RequisicaoJsonError } from "../../../../src/utils/lerJsonLimitado";
 
 import { NextRequest, NextResponse } from "next/server";
 
@@ -57,16 +58,7 @@ export async function POST(request: NextRequest) {
        1. RECEBER JSON
        ===================================================== */
 
-    let corpo: unknown;
-
-    try {
-      corpo = await request.json();
-    } catch {
-      return NextResponse.json(
-        { erro: "JSON inválido." },
-        { status: 400 }
-      );
-    }
+    const corpo: unknown = await lerJsonLimitado(request);
 
     if (
       !corpo ||
@@ -337,6 +329,9 @@ export async function POST(request: NextRequest) {
       }
     );
   } catch (error) {
+    if (error instanceof RequisicaoJsonError) {
+      return NextResponse.json({ erro: error.message }, { status: error.status });
+    }
     console.error("[API FRETE]", error);
 
     return NextResponse.json(

@@ -1,3 +1,4 @@
+import { obterConfiguracaoMercadoPago } from "./mercadoPagoAmbienteService";
 import { Prisma } from "@prisma/client";
 
 import {
@@ -130,7 +131,7 @@ function resultado(
       status === "CONFIRMADO"
         ? "Reembolso integral confirmado pelo Mercado Pago. Pedido cancelado; estoque depende de conferência física."
         : status === "PRONTO"
-          ? "Pagamento de teste conferido. Confirme para solicitar o reembolso integral."
+          ? "Pagamento conferido. Confirme para solicitar o reembolso integral."
           : "Há uma tentativa registrada. A devolução ainda não foi confirmada. Consulte novamente; nenhum novo envio será feito.",
   };
 }
@@ -246,14 +247,7 @@ export async function processarReembolsoComoAdministrador(
     );
   }
 
-  if (
-    process.env.MERCADO_PAGO_CHECKOUT_MODO !==
-    "teste"
-  ) {
-    throw new CancelamentoError(
-      "Reembolsos restritos ao ambiente de teste."
-    );
-  }
+  obterConfiguracaoMercadoPago();
 
   let base = await buscarBaseReembolso(
     solicitacaoId

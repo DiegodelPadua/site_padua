@@ -1,3 +1,5 @@
+import { lerJsonLimitado, RequisicaoJsonError } from "../utils/lerJsonLimitado";
+import { origemRequisicaoPermitida } from "../utils/origemRequisicao";
 /* =========================================================
    AUTH CONTROLLER - PÁDUA
    =========================================================
@@ -35,6 +37,14 @@ import {
   validarAuthToken,
 } from "../utils/authToken";
 
+
+// Respostas de sessão e cadastro nunca devem ser compartilhadas pelo cache.
+function responderAuth(dados: unknown, init: ResponseInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("Vary", "Cookie");
+  return NextResponse.json(dados, { ...init, headers });
+}
 
 /* =========================================================
    VALIDAR VERSÃO DA SESSÃO - PÁDUA
@@ -82,7 +92,18 @@ export async function cadastrarUsuarioController(
        RECEBER BODY DA REQUISIÇÃO
        ===================================================== */
 
-    const body = await request.json();
+    if (!origemRequisicaoPermitida(request)) {
+      return responderAuth({ erro: "Origem da requisição não autorizada." }, { status: 403 });
+    }
+    const body = await lerJsonLimitado(request);
+    if (typeof body.email !== "string" || typeof body.senha !== "string") {
+      throw new AuthServiceError("E-mail e senha inválidos.", 400);
+    }
+    if (typeof body.nome !== "string" || typeof body.sobrenome !== "string" ||
+      (body.telefone !== undefined && typeof body.telefone !== "string")) {
+      throw new AuthServiceError("Dados cadastrais inválidos.", 400);
+    }
+
 
 
     /* =====================================================
@@ -105,7 +126,7 @@ export async function cadastrarUsuarioController(
        HTTP 201 = recurso criado com sucesso.
        ===================================================== */
 
-    return NextResponse.json(
+    return responderAuth(
       {
         mensagem: "Conta criada com sucesso.",
         usuario,
@@ -125,9 +146,9 @@ export async function cadastrarUsuarioController(
        409 → e-mail já cadastrado
        ===================================================== */
 
-    if (error instanceof AuthServiceError) {
+    if (error instanceof AuthServiceError || error instanceof RequisicaoJsonError) {
 
-      return NextResponse.json(
+      return responderAuth(
         {
           erro: error.message,
         },
@@ -151,7 +172,7 @@ export async function cadastrarUsuarioController(
       error
     );
 
-    return NextResponse.json(
+    return responderAuth(
       {
         erro: "Não foi possível criar a conta.",
       },
@@ -193,7 +214,14 @@ export async function loginController(
        RECEBER BODY DA REQUISIÇÃO
        ===================================================== */
 
-    const body = await request.json();
+    if (!origemRequisicaoPermitida(request)) {
+      return responderAuth({ erro: "Origem da requisição não autorizada." }, { status: 403 });
+    }
+    const body = await lerJsonLimitado(request);
+    if (typeof body.email !== "string" || typeof body.senha !== "string") {
+      throw new AuthServiceError("E-mail e senha inválidos.", 400);
+    }
+
 
 
     /* =====================================================
@@ -224,7 +252,7 @@ export async function loginController(
        ===================================================== */
 
     const response =
-      NextResponse.json(
+      responderAuth(
         {
           mensagem:
             "Login realizado com sucesso.",
@@ -285,12 +313,9 @@ export async function loginController(
        ERROS DE NEGÓCIO
        ===================================================== */
 
-    if (
-      error instanceof
-      AuthServiceError
-    ) {
+    if (error instanceof AuthServiceError || error instanceof RequisicaoJsonError) {
 
-      return NextResponse.json(
+      return responderAuth(
         {
           erro: error.message,
         },
@@ -312,7 +337,7 @@ export async function loginController(
     );
 
 
-    return NextResponse.json(
+    return responderAuth(
       {
         erro:
           "Não foi possível realizar o login.",
@@ -357,7 +382,7 @@ export async function usuarioAutenticadoController(
 
     if (!cookieHeader) {
 
-      return NextResponse.json(
+      return responderAuth(
         {
           erro: "Usuário não autenticado.",
         },
@@ -387,7 +412,7 @@ export async function usuarioAutenticadoController(
 
     if (!sessionCookie) {
 
-      return NextResponse.json(
+      return responderAuth(
         {
           erro: "Usuário não autenticado.",
         },
@@ -429,7 +454,7 @@ export async function usuarioAutenticadoController(
         );
 
         if (!sessaoValida) {
-          return NextResponse.json(
+          return responderAuth(
             { erro: "Sessão revogada. Faça login novamente." },
             { status: 401 }
           );
@@ -450,7 +475,7 @@ export async function usuarioAutenticadoController(
       Number.isNaN(usuarioId)
     ) {
 
-      return NextResponse.json(
+      return responderAuth(
         {
           erro: "Sessão inválida.",
         },
@@ -476,7 +501,7 @@ export async function usuarioAutenticadoController(
        RESPOSTA
        ===================================================== */
 
-    return NextResponse.json(
+    return responderAuth(
       {
         autenticado: true,
         usuario,
@@ -501,7 +526,7 @@ export async function usuarioAutenticadoController(
     );
 
 
-    return NextResponse.json(
+    return responderAuth(
       {
         erro:
           "Sessão inválida ou expirada.",
@@ -546,7 +571,7 @@ export async function atualizarUsuarioController(
       );
 
     if (!sessionCookie) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Usuário não autenticado." },
         { status: 401 }
       );
@@ -576,7 +601,7 @@ export async function atualizarUsuarioController(
     );
 
     if (!sessaoValida) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Sessão revogada. Faça login novamente." },
         { status: 401 }
       );
@@ -586,13 +611,13 @@ export async function atualizarUsuarioController(
       usuarioId = Number(payload.usuarioId);
 
       if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0) {
-        return NextResponse.json(
+        return responderAuth(
           { erro: "Sessão inválida." },
           { status: 401 }
         );
       }
     } catch {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Sessão inválida ou expirada." },
         { status: 401 }
       );
@@ -608,25 +633,15 @@ export async function atualizarUsuarioController(
     const origin = request.headers.get("origin");
 
     if (!origin) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Origem da requisição não informada." },
         { status: 403 }
       );
     }
 
-    try {
-      const origem = new URL(origin);
-      const destino = new URL(request.url);
-
-      if (origem.origin !== destino.origin) {
-        return NextResponse.json(
-          { erro: "Origem da requisição não autorizada." },
-          { status: 403 }
-        );
-      }
-    } catch {
-      return NextResponse.json(
-        { erro: "Origem da requisição inválida." },
+    if (!origemRequisicaoPermitida(request)) {
+      return responderAuth(
+        { erro: "Origem da requisição não autorizada." },
         { status: 403 }
       );
     }
@@ -640,7 +655,7 @@ export async function atualizarUsuarioController(
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "JSON inválido." },
         { status: 400 }
       );
@@ -651,7 +666,7 @@ export async function atualizarUsuarioController(
       typeof body !== "object" ||
       Array.isArray(body)
     ) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Dados cadastrais inválidos." },
         { status: 400 }
       );
@@ -678,7 +693,7 @@ export async function atualizarUsuarioController(
     );
 
     if (possuiCampoInvalido) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "A requisição contém campos não permitidos." },
         { status: 400 }
       );
@@ -694,7 +709,7 @@ export async function atualizarUsuarioController(
         typeof dados.telefone !== "string"
       )
     ) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Dados cadastrais inválidos." },
         { status: 400 }
       );
@@ -714,7 +729,7 @@ export async function atualizarUsuarioController(
       }
     );
 
-    return NextResponse.json(
+    return responderAuth(
       {
         mensagem: "Dados atualizados com sucesso.",
         usuario,
@@ -727,8 +742,8 @@ export async function atualizarUsuarioController(
        ERROS DE NEGÓCIO
        ===================================================== */
 
-    if (error instanceof AuthServiceError) {
-      return NextResponse.json(
+    if (error instanceof AuthServiceError || error instanceof RequisicaoJsonError) {
+      return responderAuth(
         { erro: error.message },
         { status: error.status }
       );
@@ -747,7 +762,7 @@ export async function atualizarUsuarioController(
       "code" in error &&
       error.code === "P2002"
     ) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Este e-mail já está sendo utilizado." },
         { status: 409 }
       );
@@ -758,7 +773,7 @@ export async function atualizarUsuarioController(
       error
     );
 
-    return NextResponse.json(
+    return responderAuth(
       { erro: "Não foi possível atualizar os dados." },
       { status: 500 }
     );
@@ -798,7 +813,7 @@ export async function alterarSenhaController(
       );
 
     if (!sessionCookie) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Usuário não autenticado." },
         { status: 401 }
       );
@@ -828,7 +843,7 @@ export async function alterarSenhaController(
         );
 
         if (!sessaoValida) {
-          return NextResponse.json(
+          return responderAuth(
             { erro: "Sessão revogada. Faça login novamente." },
             { status: 401 }
           );
@@ -841,13 +856,13 @@ export async function alterarSenhaController(
         !Number.isSafeInteger(usuarioId) ||
         usuarioId <= 0
       ) {
-        return NextResponse.json(
+        return responderAuth(
           { erro: "Sessão inválida." },
           { status: 401 }
         );
       }
     } catch {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Sessão inválida ou expirada." },
         { status: 401 }
       );
@@ -863,25 +878,15 @@ export async function alterarSenhaController(
     const origin = request.headers.get("origin");
 
     if (!origin) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Origem da requisição não informada." },
         { status: 403 }
       );
     }
 
-    try {
-      const origem = new URL(origin);
-      const destino = new URL(request.url);
-
-      if (origem.origin !== destino.origin) {
-        return NextResponse.json(
-          { erro: "Origem da requisição não autorizada." },
-          { status: 403 }
-        );
-      }
-    } catch {
-      return NextResponse.json(
-        { erro: "Origem da requisição inválida." },
+    if (!origemRequisicaoPermitida(request)) {
+      return responderAuth(
+        { erro: "Origem da requisição não autorizada." },
         { status: 403 }
       );
     }
@@ -895,7 +900,7 @@ export async function alterarSenhaController(
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "JSON inválido." },
         { status: 400 }
       );
@@ -906,7 +911,7 @@ export async function alterarSenhaController(
       typeof body !== "object" ||
       Array.isArray(body)
     ) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Dados de senha inválidos." },
         { status: 400 }
       );
@@ -932,7 +937,7 @@ export async function alterarSenhaController(
     );
 
     if (possuiCampoInvalido) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "A requisição contém campos não permitidos." },
         { status: 400 }
       );
@@ -943,7 +948,7 @@ export async function alterarSenhaController(
       typeof dados.novaSenha !== "string" ||
       typeof dados.confirmarNovaSenha !== "string"
     ) {
-      return NextResponse.json(
+      return responderAuth(
         { erro: "Dados de senha inválidos." },
         { status: 400 }
       );
@@ -966,7 +971,7 @@ export async function alterarSenhaController(
    ENCERRAR SESSÃO APÓS ALTERAÇÃO DE SENHA
    ========================================================= */
 
-    const response = NextResponse.json(
+    const response = responderAuth(
       resultado,
       { status: 200 }
     );
@@ -982,8 +987,8 @@ export async function alterarSenhaController(
        ERROS DE NEGÓCIO
        ===================================================== */
 
-    if (error instanceof AuthServiceError) {
-      return NextResponse.json(
+    if (error instanceof AuthServiceError || error instanceof RequisicaoJsonError) {
+      return responderAuth(
         { erro: error.message },
         { status: error.status }
       );
@@ -998,7 +1003,7 @@ export async function alterarSenhaController(
       error
     );
 
-    return NextResponse.json(
+    return responderAuth(
       { erro: "Não foi possível alterar a senha." },
       { status: 500 }
     );

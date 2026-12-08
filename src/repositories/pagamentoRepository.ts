@@ -1554,3 +1554,48 @@ export async function revisarAprovacaoNoBanco(
       },
     });
   }
+
+// Um ajuste externo bloqueia o atendimento para revisão, sem alterar
+// o dinheiro ou repor estoque. O bloqueio do pedido serializa reenvios.
+export async function registrarAlertaFinanceiroMercadoPago(
+  pagamentoId: number,
+  pedidoId: number,
+  orderId: string,
+  valor: Prisma.Decimal
+) {
+  return prisma.$transaction(async (tx) => {
+    await bloquearPedidoParaPagamento(tx, pedidoId);
+    const pagamento = await tx.pagamento.findFirst({
+      where: { id: pagamentoId, pedidoId, identificadorExterno: orderId },
+      select: {
+        valor: true,
+        pedido: { select: { status: true } },
+        reembolso: { select: { id: true } },
+      },
+    });
+    if (!pagamento || !pagamento.valor.equals(valor)) {
+      throw new Error("Vínculo financeiro inconsistente.");
+    }
+    // O fluxo próprio de reembolso já bloqueia o atendimento.
+    if (pagamento.reembolso) return false;
+    const existente = await tx.transacaoPagamento.findFirst({
+      where: { pagamentoId, tipo: "ALERTA_FINANCEIRO_MP", identificadorExterno: orderId },
+      select: { id: true },
+    });
+    if (!existente) {
+      await tx.transacaoPagamento.create({
+        data: {
+          pagamentoId, tipo: "ALERTA_FINANCEIRO_MP", status: "REVISAO_MANUAL",
+          identificadorExterno: orderId, valor,
+        },
+      });
+      await tx.historicoPedido.create({
+        data: {
+          pedidoId, status: pagamento.pedido.status,
+          descricao: "Ajuste financeiro recebido do Mercado Pago. Atendimento bloqueado para revisão de devolução ou contestação; dinheiro e estoque não alterados por esta notificação.",
+        },
+      });
+    }
+    return true;
+  });
+}

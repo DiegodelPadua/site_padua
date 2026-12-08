@@ -178,7 +178,7 @@ export default function ReembolsoCancelamento({
       }}
     >
       <h4 style={{ marginTop: 0 }}>
-        Reembolso integral — ambiente de teste
+        Reembolso integral
       </h4>
 
       <p>
@@ -250,7 +250,7 @@ export default function ReembolsoCancelamento({
               <>
                 <p>
                   Confirmar a devolução integral
-                  deste pagamento de teste? Depois
+                  deste pagamento? Depois
                   da confirmação do Mercado Pago,
                   o pedido será cancelado. O
                   estoque precisará ser conferido
@@ -274,7 +274,7 @@ export default function ReembolsoCancelamento({
                   >
                     {ocupado
                       ? "ENVIANDO..."
-                      : "CONFIRMAR REEMBOLSO DE TESTE"}
+                      : "CONFIRMAR REEMBOLSO INTEGRAL"}
                   </button>
 
                   <button

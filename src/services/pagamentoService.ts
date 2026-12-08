@@ -16,6 +16,8 @@
 
 // Tipos do Prisma utilizados nos cálculos financeiros.
 import { MetodoPagamento, Prisma } from "@prisma/client";
+import { obterConfiguracaoMercadoPago, consultarContaMercadoPago, conferirAmbienteOrder } from "./mercadoPagoAmbienteService";
+
 import {
   identificarMetodoPagamentoMercadoPago,
 } from "../utils/metodoPagamentoMercadoPago";
@@ -37,6 +39,7 @@ import {
   revisarAprovacaoNoBanco,
   RevisaoPagamentoError,
   buscarCobrancasParaConsulta,
+  registrarAlertaFinanceiroMercadoPago,
 } from "../repositories/pagamentoRepository";
 // Serviços de criação e consulta de cobranças no Mercado Pago.
 import {
@@ -554,22 +557,12 @@ export async function iniciarPagamentoMercadoPago(
     );
   }
 
-  // Bloqueado por padrão. A futura configuração deve usar a conta vendedora
-  // de teste do Mercado Pago; o valor desta variável não valida a credencial.
-  if (process.env.MERCADO_PAGO_CHECKOUT_MODO !== "teste") {
+  try {
+    await consultarContaMercadoPago();
+  } catch {
     throw new PagamentoServiceError(
-      "O início de pagamento ainda não está habilitado.",
-      503,
-      "PAGAMENTO_DESABILITADO"
-    );
-  }
-
-  // Confere a presença da configuração antes de reservar uma execução.
-  if (!process.env.MERCADO_PAGO_ACCESS_TOKEN) {
-    throw new PagamentoServiceError(
-      "O serviço de pagamento está indisponível.",
-      503,
-      "CONFIGURACAO_INDISPONIVEL"
+      "Não foi possível validar a configuração e a conta recebedora.",
+      503, "CONFIGURACAO_INDISPONIVEL"
     );
   }
 
@@ -1004,82 +997,18 @@ export async function conciliarCobrancaMercadoPago(
    =========================================================
    A rota valida a assinatura antes de chamar esta função.
    Aprovação exige consulta ao provedor e gravação atômica.
-   Esta etapa permanece restrita a uma conta de teste.
+   Esta etapa permanece restrita à conta recebedora configurada.
    ========================================================= */
 
-async function consultarVendedorTesteAutenticado() {
-  const accessToken =
-    process.env.MERCADO_PAGO_ACCESS_TOKEN;
-
-  if (!accessToken) {
-    throw new Error("Credencial de teste não configurada.");
-  }
-
-  const resposta = await fetch(
-    "https://api.mercadopago.com/users/me",
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/json",
-      },
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    }
-  );
-
-  if (!resposta.ok) {
-    throw new Error(
-      "Não foi possível verificar a conta de teste."
-    );
-  }
-
-  const corpo: unknown = await resposta.json();
-
-  if (
-    !corpo ||
-    typeof corpo !== "object" ||
-    Array.isArray(corpo)
-  ) {
-    throw new Error("Conta de teste inválida.");
-  }
-
-  const conta = corpo as Record<string, unknown>;
-
-  const id =
-    typeof conta.id === "string" &&
-    /^[1-9]\d*$/.test(conta.id)
-      ? conta.id
-      : typeof conta.id === "number" &&
-          Number.isSafeInteger(conta.id) &&
-          conta.id > 0
-        ? String(conta.id)
-        : null;
-
-  if (
-    !id ||
-    conta.site_id !== "MLB" ||
-    !Array.isArray(conta.tags) ||
-    !conta.tags.includes("test_user")
-  ) {
-    throw new Error(
-      "A conta autenticada não foi reconhecida como conta brasileira de teste."
-    );
-  }
-
-  return id;
+async function consultarVendedorAutenticado() {
+  return (await consultarContaMercadoPago()).vendedorId;
 }
 
 export async function processarNotificacaoMercadoPago(
   orderId: string
 ) {
-  if (process.env.MERCADO_PAGO_CHECKOUT_MODO !== "teste") {
-    return {
-      processado: false,
-      confirmado: false,
-      motivo: "CONCILIACAO_DESABILITADA",
-    };
-  }
+  try { obterConfiguracaoMercadoPago(); }
+  catch { return { processado: false, confirmado: false, motivo: "CONCILIACAO_DESABILITADA" }; }
 
   if (!/^ORD[A-Za-z0-9_-]{1,100}$/.test(orderId)) {
     throw new Error("Identificador da Order inválido.");
@@ -1100,26 +1029,35 @@ export async function processarNotificacaoMercadoPago(
   // Nenhuma escrita acontece antes das verificações.
   const [order, vendedorId] = await Promise.all([
     consultarOrderMercadoPago(orderId),
-    consultarVendedorTesteAutenticado(),
+    consultarVendedorAutenticado(),
   ]);
 
+  conferirAmbienteOrder(order, vendedorId);
   const valor = new Prisma.Decimal(order.valorTotal);
 
   if (
     order.mercadoPagoOrderId !== orderId ||
     order.referenciaExterna !== String(pagamento.pedidoId) ||
     order.vendedorId !== vendedorId ||
-    order.liveMode === true ||
     !valor.isFinite() ||
     valor.lessThanOrEqualTo(0) ||
     !valor.equals(pagamento.valor) ||
-    !valor.equals(pagamento.pedido.valorTotal) ||
-    order.possuiAjustesFinanceiros
+    !valor.equals(pagamento.pedido.valorTotal)
   ) {
     return {
       processado: false,
       confirmado: false,
       motivo: "DADOS_EXIGEM_REVISAO",
+    };
+  }
+
+  if (order.possuiAjustesFinanceiros) {
+    const registrado = await registrarAlertaFinanceiroMercadoPago(
+      pagamento.id, pagamento.pedidoId, orderId, valor
+    );
+    return {
+      processado: true, confirmado: false,
+      motivo: registrado ? "ALERTA_FINANCEIRO_REGISTRADO" : "AJUSTE_FINANCEIRO_EM_CONCILIACAO",
     };
   }
 
@@ -1244,13 +1182,8 @@ export async function revisarPagamentoComoAdministrador(
     );
   }
 
-  if (process.env.MERCADO_PAGO_CHECKOUT_MODO !== "teste") {
-    throw new PagamentoServiceError(
-      "A revisão desta integração está restrita ao modo de teste.",
-      409,
-      "MODO_INVALIDO"
-    );
-  }
+  try { obterConfiguracaoMercadoPago(); }
+  catch { throw new PagamentoServiceError("Configuração do Mercado Pago indisponível.", 503, "MODO_INVALIDO"); }
 
   const aprovacoes = await buscarAprovacaoParaRevisao(
     pedidoId
@@ -1280,16 +1213,17 @@ export async function revisarPagamentoComoAdministrador(
       consultarOrderMercadoPago(
         pagamento.identificadorExterno!
       ),
-      consultarVendedorTesteAutenticado(),
+      consultarVendedorAutenticado(),
     ]);
   } catch {
     throw new PagamentoServiceError(
-      "Não foi possível conferir o pagamento e a conta de teste no Mercado Pago. Nenhuma confirmação foi feita.",
+      "Não foi possível conferir o pagamento e a conta recebedora no Mercado Pago. Nenhuma confirmação foi feita.",
       503,
       "CONSULTA_INDISPONIVEL"
     );
   }
 
+  conferirAmbienteOrder(order, vendedorId);
   const valor = new Prisma.Decimal(order.valorTotal);
   const transacao = order.transacoes[0];
   const metodo = transacao?.payment_method;
@@ -1303,7 +1237,6 @@ export async function revisarPagamentoComoAdministrador(
     order.mercadoPagoOrderId !== pagamento.identificadorExterno ||
     order.referenciaExterna !== String(pedidoId) ||
     order.vendedorId !== vendedorId ||
-    order.liveMode === true ||
     order.possuiAjustesFinanceiros ||
     order.status !== "processed" ||
     order.statusDetail !== "accredited" ||
@@ -1381,13 +1314,8 @@ export async function revisarPagamentoComoAdministrador(
       );
     }
   
-    if (process.env.MERCADO_PAGO_CHECKOUT_MODO !== "teste") {
-      throw new PagamentoServiceError(
-        "Esta consulta está restrita ao modo de teste.",
-        409,
-        "MODO_INVALIDO"
-      );
-    }
+    try { obterConfiguracaoMercadoPago(); }
+  catch { throw new PagamentoServiceError("Configuração do Mercado Pago indisponível.", 503, "MODO_INVALIDO"); }
   
     const cobrancas = await buscarCobrancasParaConsulta(
       pedidoId
@@ -1430,24 +1358,24 @@ export async function revisarPagamentoComoAdministrador(
         consultarOrderMercadoPago(
           pagamento.identificadorExterno
         ),
-        consultarVendedorTesteAutenticado(),
+        consultarVendedorAutenticado(),
       ]);
     } catch {
       throw new PagamentoServiceError(
-        "Não foi possível consultar a cobrança e a conta de teste no Mercado Pago. Nenhum registro foi alterado.",
+        "Não foi possível consultar a cobrança e a conta recebedora no Mercado Pago. Nenhum registro foi alterado.",
         503,
         "CONSULTA_INDISPONIVEL"
       );
     }
   
-    const valor = new Prisma.Decimal(order.valorTotal);
+    conferirAmbienteOrder(order, vendedorId);
+  const valor = new Prisma.Decimal(order.valorTotal);
   
     if (
       order.mercadoPagoOrderId !== pagamento.identificadorExterno ||
       order.referenciaExterna !== String(pedidoId) ||
       order.vendedorId !== vendedorId ||
-      order.liveMode === true ||
-      !valor.isFinite() ||
+        !valor.isFinite() ||
       valor.lessThanOrEqualTo(0) ||
       !valor.equals(pagamento.valor) ||
       !valor.equals(pagamento.pedido.valorTotal)
@@ -1570,16 +1498,8 @@ export async function sincronizarPagamentoComoAdministrador(
     );
   }
 
-  if (
-    process.env.MERCADO_PAGO_CHECKOUT_MODO !==
-    "teste"
-  ) {
-    throw new PagamentoServiceError(
-      "Conciliação restrita ao ambiente de teste.",
-      409,
-      "MODO_INVALIDO"
-    );
-  }
+  try { obterConfiguracaoMercadoPago(); }
+  catch { throw new PagamentoServiceError("Configuração do Mercado Pago indisponível.", 503, "MODO_INVALIDO"); }
 
   const cobrancas =
     await buscarCobrancasParaConsulta(

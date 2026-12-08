@@ -80,10 +80,12 @@ export async function cadastrarUsuario(
      ======================================================= */
 
   if (
-    !dados.nome ||
-    !dados.sobrenome ||
-    !dados.email ||
-    !dados.senha
+    !dados ||
+    typeof dados.nome !== "string" ||
+    typeof dados.sobrenome !== "string" ||
+    typeof dados.email !== "string" ||
+    typeof dados.senha !== "string" ||
+    (dados.telefone !== undefined && typeof dados.telefone !== "string")
   ) {
 
     throw new AuthServiceError(
@@ -108,15 +110,21 @@ export async function cadastrarUsuario(
   const telefone =
     dados.telefone?.trim() || null;
 
+  if (!nome || nome.length > 150 || !sobrenome || sobrenome.length > 150 ||
+    email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    (telefone !== null && telefone.length > 30)) {
+    throw new AuthServiceError("Informe nome, sobrenome, e-mail e telefone válidos.", 400);
+  }
+
 
   /* =======================================================
      VALIDAR SENHA
      ======================================================= */
 
-  if (dados.senha.length < 8) {
+  if (dados.senha.length < 8 || Buffer.byteLength(dados.senha, "utf8") > 72) {
 
     throw new AuthServiceError(
-      "A senha deve possuir pelo menos 8 caracteres.",
+      "A senha deve ter pelo menos 8 caracteres e ocupar no máximo 72 bytes.",
       400
     );
 
@@ -206,7 +214,8 @@ export async function autenticarUsuario(
      VALIDAR CAMPOS OBRIGATÓRIOS
      ======================================================= */
 
-  if (!dados.email || !dados.senha) {
+  if (!dados || typeof dados.email !== "string" || typeof dados.senha !== "string" ||
+    !dados.email.trim() || !dados.senha || dados.email.length > 254 || dados.senha.length > 1024) {
 
     throw new AuthServiceError(
       "E-mail e senha são obrigatórios.",
@@ -535,9 +544,9 @@ export async function alterarSenhaUsuario(
      VALIDAR A NOVA SENHA
      ======================================================= */
 
-  if (novaSenha.length < 8) {
+  if (novaSenha.length < 8 || Buffer.byteLength(novaSenha, "utf8") > 72) {
     throw new AuthServiceError(
-      "A nova senha deve possuir pelo menos 8 caracteres.",
+      "A nova senha deve ter pelo menos 8 caracteres e ocupar no máximo 72 bytes.",
       400
     );
   }
