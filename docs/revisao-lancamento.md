@@ -53,9 +53,9 @@ O inventário da base possui 120 arquivos TypeScript/TSX e 37 rotas de API. A re
 
 ### Dependência transitiva do Prisma
 
-`npm audit --omit=dev` passou de 11 alertas (2 críticos) para 3 alertas altos e nenhum crítico. Os três registros restantes seguem a mesma cadeia `prisma → @prisma/config → effect`, referente a ReDoS em `Schema.TemplateLiteral`.
+Atualização de 11/12/2026: a pendência da revisão de 08/12 foi corrigida com versões compatíveis de `effect` e `mysql2`, usando overrides limitados aos pais Prisma 7.10.1 que fixavam versões antigas. Também foram atualizadas dependências das ferramentas de lint. O `npm audit` completo passou a reportar zero vulnerabilidades nessa data.
 
-O `@prisma/config` 7.10.1 fixa `effect` 3.20.0. O audit sugere voltar o Prisma para 6.12.0, uma mudança de versão principal incompatível com a arquitetura atual; essa alteração não foi aplicada. Nesta aplicação a configuração é usada pelas ferramentas Prisma, sem um endpoint que aceite schemas arbitrários do cliente. Isso delimita a exposição observada, mas não elimina o alerta. Acompanhar correção compatível do fornecedor e reavaliar antes da liberação pública.
+As versões, os motivos dos overrides e a diferença entre o scanner npm e a análise da Hostinger estão em [seguranca-dependencias.md](seguranca-dependencias.md). A hospedagem precisa receber a nova implantação e reanalisar seus pacotes para atualizar a tela de vulnerabilidades.
 
 ### Lint anterior
 

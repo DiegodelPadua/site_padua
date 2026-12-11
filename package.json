@@ -9,7 +9,8 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "test": "node --test tests/*.test.cjs",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "audit:dependencies": "npm audit --audit-level=moderate"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",
@@ -22,6 +23,14 @@
     "prisma": "7.10.1",
     "react": "19.2.8",
     "react-dom": "19.2.8"
+  },
+  "overrides": {
+    "prisma@7.10.1": {
+      "mysql2": "3.26.6"
+    },
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    }
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
