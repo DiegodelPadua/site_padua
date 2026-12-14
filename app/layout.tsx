@@ -14,12 +14,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  applicationName: "PáduaCulture",
   metadataBase: new URL("https://paduaculture.com.br"),
   title: {
-    default: "Pádua Culture",
-    template: "%s | Pádua Culture",
+    default: "PáduaCulture",
+    template: "%s | PáduaCulture",
   },
-  description: "Conheça as peças da Pádua Culture e compre na loja oficial.",
+  description: "Conheça as peças da PáduaCulture e compre na loja oficial.",
 };
 
 // Define explicitamente o tipo das propriedades do layout principal.
