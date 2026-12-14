@@ -7,6 +7,7 @@
  * pelo backend a partir dos produtos cadastrados no banco.
  */
 import "server-only";
+import { selecionarFretesPermitidos } from "../utils/opcoesFrete";
 
 export type VolumeFrete = {
   width: number;  // Largura externa em cm
@@ -168,10 +169,10 @@ export async function cotarFreteMelhorEnvio({
   }
 
   // Retorna apenas as opções de frete válidas.
-  return (dados as ServicoMelhorEnvio[])
+  const opcoes = (dados as ServicoMelhorEnvio[])
     .filter(
       (servico) =>
-        !servico.error &&
+        servico !== null && typeof servico === "object" && !servico.error &&
         typeof servico.id === "number"
     )
     .map((servico) => ({
@@ -191,4 +192,6 @@ export async function cotarFreteMelhorEnvio({
         Number.isFinite(servico.preco) &&
         servico.preco >= 0
     );
+
+  return selecionarFretesPermitidos(opcoes);
 }

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
+import { ehRetiradaLocal } from "../utils/modalidadesEntrega";
 
 export class EntregaError extends Error {
   constructor(
@@ -14,7 +15,8 @@ export class EntregaError extends Error {
 export type AcaoEntrega =
   | "preparar"
   | "enviar"
-  | "entregar";
+  | "entregar"
+  | "retirar";
 
 export type EnvioManual = {
   transportadora: string;
@@ -38,6 +40,11 @@ const etapas = {
     destino: "ENTREGUE",
     entrega: "ENTREGUE",
   },
+  retirar: {
+    origem: "EM_PREPARACAO",
+    destino: "ENTREGUE",
+    entrega: "ENTREGUE",
+  },
 } as const;
 
 const selecao = {
@@ -49,6 +56,7 @@ const selecao = {
     select: {
       status: true,
       transportadora: true,
+      modalidadeFrete: true,
       codigoRastreamento: true,
       urlRastreamento: true,
       melhorEnvioId: true,
@@ -234,6 +242,11 @@ function proximaEtapa(
     !e.codigoRastreamento &&
     !e.urlRastreamento;
 
+  const retirada = ehRetiradaLocal(e);
+  if (retirada && (e.dataPostagem || e.codigoRastreamento || e.urlRastreamento)) {
+    throw new EntregaError("A retirada não pode ter postagem ou rastreamento de transportadora.");
+  }
+
   if (
     p.status === "CONFIRMADO" &&
     e.status === "PENDENTE" &&
@@ -247,7 +260,14 @@ function proximaEtapa(
     e.status === "PREPARANDO" &&
     semPostagem
   ) {
-    return "enviar";
+    return retirada ? "retirar" : "enviar";
+  }
+
+  if (retirada) {
+    if (p.status === "ENTREGUE" && e.status === "ENTREGUE" &&
+      !e.dataPostagem && !e.codigoRastreamento && !e.urlRastreamento &&
+      e.dataEntrega && e.dataEntrega.getTime() <= Date.now()) return null;
+    throw new EntregaError("A situação da retirada precisa de conferência.");
   }
 
   const postagemValida =
@@ -318,6 +338,7 @@ export async function consultarEntregaNoBanco(
     situacaoPedido: p.status,
     situacaoEntrega:
       p.entrega?.status ?? null,
+    retiradaNoLocal: ehRetiradaLocal(p.entrega),
     transportadora:
       p.entrega?.transportadora ?? null,
     codigoRastreamento:
@@ -396,6 +417,11 @@ export async function registrarEtapaEntrega(
     const e = conferir(p);
     const proxima = proximaEtapa(p);
 
+    if ((ehRetiradaLocal(e) && ["enviar", "entregar"].includes(acao)) ||
+      (!ehRetiradaLocal(e) && acao === "retirar")) {
+      throw new EntregaError("A ação não corresponde à modalidade deste pedido.");
+    }
+
     // Repetir a mesma etapa não altera datas nem duplica histórico.
     if (p.status === etapa.destino) {
       if (
@@ -445,7 +471,7 @@ export async function registrarEtapaEntrega(
             }
           : {}),
 
-        ...(acao === "entregar"
+        ...(["entregar", "retirar"].includes(acao)
           ? { dataEntrega: agora }
           : {}),
       },
@@ -463,7 +489,9 @@ export async function registrarEtapaEntrega(
         ? `Preparação iniciada pelo administrador #${administradorId}. Estoque já reservado, sem novo desconto.`
         : acao === "enviar"
           ? `Envio registrado pelo administrador #${administradorId}. Rastreamento: ${envio!.codigoRastreamento}.`
-          : `Entrega registrada manualmente como concluída pelo administrador #${administradorId}.`;
+          : acao === "retirar"
+            ? `Retirada presencial confirmada pelo administrador #${administradorId}. Produtos entregues ao cliente, sem postagem e sem nova baixa de estoque.`
+            : `Entrega registrada manualmente como concluída pelo administrador #${administradorId}.`;
 
     await tx.historicoPedido.create({
       data: {

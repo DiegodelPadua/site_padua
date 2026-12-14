@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import SolicitarCancelamento from "./SolicitarCancelamento";
+import { ehRetiradaLocal } from "../../src/utils/modalidadesEntrega";
 
 type Pedido = {
   id: number;
@@ -22,6 +23,7 @@ type Pedido = {
 
   entrega: {
     transportadora: string | null;
+    modalidadeFrete: string | null;
     codigoRastreamento: string | null;
     status: string;
     urlRastreamento: string | null;
@@ -357,6 +359,10 @@ export default function MeusPedidos() {
               </strong>
             </header>
 
+            {ehRetiradaLocal(pedido.entrega) && (
+              <p><strong>{pedido.entrega?.transportadora ?? "Retirada no local"} — sem frete.</strong></p>
+            )}
+
             <p
               style={{
                 margin: "20px 0 8px",
@@ -434,21 +440,24 @@ export default function MeusPedidos() {
                   lineHeight: 1.7,
                 }}
               >
-                                Situação da entrega:{" "}
-                {situacoesEntrega[
-                  pedido.entrega?.status ?? ""
-                ] ?? "Ainda não informada"}
-                .
-                <br />
-                Transportadora:{" "}
-                {pedido.entrega?.transportadora ||
-                  "Ainda não informada"}
-                .
-                <br />
-                Código de rastreamento:{" "}
-                {pedido.entrega?.codigoRastreamento ||
-                  "Ainda não informado"}
-                .
+                {ehRetiradaLocal(pedido.entrega) ? (
+                  <>
+                    <strong>Retirada no local — sem frete.</strong><br />
+                    {pedido.entrega?.status === "ENTREGUE" ? "Retirada concluída."
+                      : pedido.entrega?.status === "CANCELADO" ? "Retirada cancelada."
+                      : pedido.entrega?.status === "PREPARANDO" ? "Pedido em preparação para retirada."
+                      : "Aguardando preparação do pedido."}
+                    {pedido.status !== "CANCELADO" && pedido.status !== "ENTREGUE" && (
+                      <><br />Endereço e horário a combinar após a confirmação do pedido.</>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    Situação da entrega: {situacoesEntrega[pedido.entrega?.status ?? ""] ?? "Ainda não informada"}.<br />
+                    Transportadora: {pedido.entrega?.transportadora || "Ainda não informada"}.<br />
+                    Código de rastreamento: {pedido.entrega?.codigoRastreamento || "Ainda não informado"}.
+                  </>
+                )}
               </p>
                             {pedido.entrega?.dataPostagem && (
                 <p>
@@ -464,7 +473,7 @@ export default function MeusPedidos() {
 
               {pedido.entrega?.dataEntrega && (
                 <p>
-                  Entrega registrada em{" "}
+                  {ehRetiradaLocal(pedido.entrega) ? "Retirada registrada em " : "Entrega registrada em "}
                   {data.format(
                     new Date(
                       pedido.entrega.dataEntrega

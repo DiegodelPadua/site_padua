@@ -1034,6 +1034,7 @@ export async function consultarPedidosDoCliente(
       entrega: {
         select: {
           transportadora: true,
+          modalidadeFrete: true,
           codigoRastreamento: true,
           status: true,
           urlRastreamento: true,

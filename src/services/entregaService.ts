@@ -51,7 +51,8 @@ export async function atualizarEntregaComoAdministrador(
   if (
     acao !== "preparar" &&
     acao !== "enviar" &&
-    acao !== "entregar"
+    acao !== "entregar" &&
+    acao !== "retirar"
   ) {
     throw new EntregaError(
       "Ação inválida.",
@@ -78,7 +79,7 @@ export async function atualizarEntregaComoAdministrador(
   const esperada =
     acao === "preparar"
       ? "CONFIRMADO"
-      : acao === "enviar"
+      : acao === "enviar" || acao === "retirar"
         ? "EM_PREPARACAO"
         : "ENVIADO";
 

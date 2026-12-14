@@ -11,12 +11,14 @@ import { useRouter } from "next/navigation";
 type Acao =
   | "preparar"
   | "enviar"
-  | "entregar";
+  | "entregar"
+  | "retirar";
 
 type Consulta = {
   pedidoId: number;
   situacaoPedido: string;
   situacaoEntrega: string | null;
+  retiradaNoLocal: boolean;
   transportadora: string | null;
   codigoRastreamento: string | null;
   urlRastreamento: string | null;
@@ -30,6 +32,7 @@ const titulos = {
   preparar: "INICIAR PREPARAÇÃO",
   enviar: "REGISTRAR ENVIO",
   entregar: "REGISTRAR ENTREGA CONCLUÍDA",
+  retirar: "CONFIRMAR RETIRADA NO LOCAL",
 };
 
 const nomes: Record<string, string> = {
@@ -51,6 +54,8 @@ const avisos = {
     "Confirme somente após entregar o pacote à transportadora. A postagem será registrada com a data e hora atuais.",
   entregar:
     "Confirme somente após conferir que o cliente recebeu o pedido. A conclusão será registrada com a data e hora atuais.",
+  retirar:
+    "Confirme somente depois de entregar os produtos ao cliente no local combinado. A retirada será registrada sem postagem ou nova baixa de estoque.",
 };
 
 const datas = new Intl.DateTimeFormat(
@@ -122,6 +127,7 @@ export default function GerenciarEntrega({
 
         if (
           corpo.pedidoId !== pedidoId ||
+          typeof corpo.retiradaNoLocal !== "boolean" ||
           typeof corpo.situacaoPedido !==
             "string" ||
           !(
@@ -130,6 +136,7 @@ export default function GerenciarEntrega({
               "preparar",
               "enviar",
               "entregar",
+              "retirar",
             ].includes(corpo.proximaAcao)
           )
         ) {
@@ -293,7 +300,7 @@ export default function GerenciarEntrega({
       }}
     >
       <h3 style={{ marginTop: 0 }}>
-        Preparação e entrega
+        {dados?.retiradaNoLocal ? "Preparação e retirada" : "Preparação e entrega"}
       </h3>
 
       {carregando && (
@@ -312,14 +319,16 @@ export default function GerenciarEntrega({
 
       {dados && (
         <div>
+          {dados.retiradaNoLocal && <p><strong>{dados.transportadora ?? "Retirada no local"}</strong><br />Endereço e horário a combinar diretamente com o cliente.</p>}
           <p>
             Pedido:{" "}
             {nomes[dados.situacaoPedido] ??
               "Em análise"}
             .
             <br />
-            Entrega:{" "}
-            {nomes[
+            {dados.retiradaNoLocal ? "Retirada: " : "Entrega: "}
+            {dados.retiradaNoLocal && dados.situacaoEntrega === "PREPARANDO" ? "Preparando para retirada" :
+             dados.retiradaNoLocal && dados.situacaoEntrega === "ENTREGUE" ? "Retirada concluída" : nomes[
               dados.situacaoEntrega ?? ""
             ] ?? "Em análise"}
             .
@@ -337,7 +346,7 @@ export default function GerenciarEntrega({
 
           {dados.dataEntrega && (
             <p>
-              Entrega registrada em{" "}
+              {dados.retiradaNoLocal ? "Retirada registrada em " : "Entrega registrada em "}
               {datas.format(
                 new Date(dados.dataEntrega)
               )}
