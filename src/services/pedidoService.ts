@@ -40,6 +40,8 @@ import {
 
 // Função nativa do Node.js para gerar o SHA-256.
 import { createHash } from "node:crypto";
+import { retiradaLocalDisponivel, regiaoRetiradaLocal } from "../config/retiradaLocal";
+import { RETIRADA_LOCAL_ID, MODALIDADE_RETIRADA_LOCAL } from "../utils/modalidadesEntrega";
 
 
 
@@ -405,6 +407,28 @@ export async function prepararPedidoComFrete(
     usuarioId,
     entrada
   );
+
+  // A retirada não depende de cotação, transportadora ou peso de embalagem.
+  // Cliente, endereço cadastral, itens, preço e estoque já foram conferidos.
+  if (pedido.freteId === RETIRADA_LOCAL_ID) {
+    if (!retiradaLocalDisponivel()) {
+      throw new PedidoServiceError("A retirada no local ainda não está disponível.", 409);
+    }
+    if (!pedido.subtotal.isFinite() || pedido.subtotal.lessThanOrEqualTo(0)) {
+      throw new PedidoServiceError("Valor do pedido inválido.", 409);
+    }
+    return {
+      ...pedido,
+      frete: {
+        id: RETIRADA_LOCAL_ID,
+        nome: MODALIDADE_RETIRADA_LOCAL,
+        transportadora: `Retirada em ${regiaoRetiradaLocal()}`,
+        prazoDias: null,
+      },
+      valorFrete: new Prisma.Decimal(0),
+      valorTotal: pedido.subtotal,
+    };
+  }
 
   /* =====================================================
      2. MONTAR UNIDADES PARA EMBALAGEM

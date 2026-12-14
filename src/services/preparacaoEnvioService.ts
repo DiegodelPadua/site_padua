@@ -236,6 +236,7 @@ export async function prepararEnvioSandbox(
   }
 
   if (
+    conferencia.retiradaNoLocal ||
     conferencia.motivoBloqueio ||
     ![
       "preparar",
@@ -245,7 +246,7 @@ export async function prepararEnvioSandbox(
     )
   ) {
     throw new PreparacaoEnvioError(
-      conferencia.motivoBloqueio ??
+      (conferencia.retiradaNoLocal ? "Este pedido é de retirada no local e não utiliza etiqueta de frete." : conferencia.motivoBloqueio) ??
         "A preparação de etiquetas está disponível antes do registro de envio."
     );
   }

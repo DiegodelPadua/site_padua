@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../context/CartContext";
 import "./checkout.css";
+import { selecionarFretesPermitidos } from "../../src/utils/opcoesFrete";
+import { RETIRADA_LOCAL_ID } from "../../src/utils/modalidadesEntrega";
+import { RETIRADA_LOCAL, retiradaLocalDisponivel, regiaoRetiradaLocal } from "../../src/config/retiradaLocal";
 
 /* =========================================================
    PÁDUA CULTURE — CHECKOUT
@@ -918,15 +921,9 @@ export default function Checkout() {
         );
       }
 
-      const opcoes: OpcaoFreteCheckout[] =
-        Array.isArray(dados.opcoes)
-          ? dados.opcoes.filter(
-              (opcao: OpcaoFreteCheckout) =>
-                Number.isSafeInteger(opcao.id) &&
-                Number.isFinite(opcao.preco) &&
-                opcao.preco >= 0
-            )
-          : [];
+      const opcoes: OpcaoFreteCheckout[] = selecionarFretesPermitidos(
+        Array.isArray(dados.opcoes) ? dados.opcoes : []
+      );
 
       if (controller.signal.aborted) return;
 
@@ -953,9 +950,10 @@ export default function Checkout() {
     }
   }
 
-  const freteSelecionado = opcoesFrete.find(
-    (opcao) => opcao.id === freteSelecionadoId
-  );
+  const retiradaSelecionada = freteSelecionadoId === RETIRADA_LOCAL_ID && retiradaLocalDisponivel();
+  const freteSelecionado = retiradaSelecionada
+    ? { id: RETIRADA_LOCAL_ID, nome: "Retirada no local", transportadora: "", preco: 0, prazoDias: null }
+    : opcoesFrete.find((opcao) => opcao.id === freteSelecionadoId);
 
   const total =
     subtotal + (freteSelecionado?.preco ?? 0);
@@ -1948,7 +1946,7 @@ export default function Checkout() {
                             marginBottom: 10,
                           }}
                         >
-                          ESCOLHA A ENTREGA
+                          ESCOLHA A ENTREGA — ATÉ 3 OPÇÕES
                         </legend>
 
                         {opcoesFrete.map(
@@ -2012,6 +2010,32 @@ export default function Checkout() {
                         )}
                       </fieldset>
                     )}
+
+                    {retiradaLocalDisponivel() && (
+                      <fieldset style={{ border: 0, borderTop: "1px solid #444", padding: "16px 0 0", margin: "16px 0 0" }}>
+                        <legend style={{ fontSize: 12 }}>OU RETIRE NO LOCAL</legend>
+                        <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer", fontSize: 13, lineHeight: 1.6 }}>
+                          <input
+                            type="radio"
+                            name="frete"
+                            checked={retiradaSelecionada}
+                            onChange={() => {
+                              cotacaoController.current?.abort();
+                              cotacaoController.current = null;
+                              setCotandoFrete(false);
+                              setFreteSelecionadoId(RETIRADA_LOCAL_ID);
+                              setErroFrete("");
+                              setMensagemPagamento("");
+                            }}
+                          />
+                          <span>
+                            <strong>Retirada no local — sem frete</strong>
+                            <br />{regiaoRetiradaLocal()}
+                            <br />{RETIRADA_LOCAL.orientacao}
+                          </span>
+                        </label>
+                      </fieldset>
+                    )}
                   </div>
 
                   {/* VALORES */}
@@ -2030,7 +2054,7 @@ export default function Checkout() {
                       <span>FRETE</span>
 
                       <strong>
-                        {freteSelecionado
+                        {retiradaSelecionada ? "SEM FRETE" : freteSelecionado
                           ? formatarMoeda(
                               freteSelecionado.preco
                             )
