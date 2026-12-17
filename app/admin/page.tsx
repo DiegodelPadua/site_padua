@@ -7,6 +7,7 @@ import { CardsGestao } from "./_components/Gestao";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const modulos = [
+  { titulo: "TERMOS E PRIVACIDADE", descricao: "Revise os documentos da loja e confira a preparação do aceite no cadastro.", href: "/admin/politicas" },
   { titulo: "PRODUTOS", descricao: "Cadastre peças, gerencie imagens, variantes e publicação.", href: "/admin/produtos" },
   { titulo: "CATEGORIAS", descricao: "Organize as categorias utilizadas na loja.", href: "/admin/categorias" },
   { titulo: "PEDIDOS", descricao: "Acompanhe compras, pagamentos, entregas e cancelamentos.", href: "/admin/pedidos" },

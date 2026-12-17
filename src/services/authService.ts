@@ -18,6 +18,7 @@
    ========================================================= */
 
 import bcrypt from "bcryptjs";
+import { prepararAceiteCadastro, AceitePoliticasError, type DadosAceiteCadastro } from "./aceitePoliticasService";
 
 import {
   buscarUsuarioPorEmail,
@@ -32,7 +33,7 @@ import {
    TIPO DOS DADOS DE CADASTRO
    ========================================================= */
 
-type CadastroData = {
+type CadastroData = DadosAceiteCadastro & {
   nome: string;
   sobrenome: string;
   email: string;
@@ -135,6 +136,13 @@ export async function cadastrarUsuario(
      VERIFICAR SE O E-MAIL JÁ EXISTE
      ======================================================= */
 
+  let aceiteCadastro: ReturnType<typeof prepararAceiteCadastro>;
+  try { aceiteCadastro = prepararAceiteCadastro(dados); }
+  catch (erro) {
+    if (erro instanceof AceitePoliticasError) throw new AuthServiceError(erro.message, erro.status);
+    throw erro;
+  }
+
   const usuarioExistente =
     await buscarUsuarioPorEmail(email);
 
@@ -174,6 +182,7 @@ export async function cadastrarUsuario(
       email,
       telefone,
       senhaHash,
+      aceiteCadastro,
     });
 
 

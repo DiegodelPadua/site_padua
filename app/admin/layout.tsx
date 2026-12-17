@@ -112,9 +112,9 @@ export default async function AdminLayout({
               PEDIDOS
             </Link>
 
-            {["clientes", "estoque", "relatorios", "faturamento"].map((modulo) => (
+            {["clientes", "estoque", "relatorios", "faturamento", "politicas"].map((modulo) => (
               <Link key={modulo} href={`/admin/${modulo}`} style={estiloLink}>
-                {modulo === "relatorios" ? "RELATÓRIOS" : modulo.toUpperCase()}
+                {modulo === "relatorios" ? "RELATÓRIOS" : modulo === "politicas" ? "TERMOS E PRIVACIDADE" : modulo.toUpperCase()}
               </Link>
             ))}
 

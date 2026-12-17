@@ -77,9 +77,9 @@ Um eventual reembolso de produção devolve dinheiro real. Exige análise, consu
 
 ## 5. Informações comerciais pendentes
 
-O responsável informou que ainda não definiu contato público e textos de políticas. Antes de divulgar a loja, fornecer e aprovar:
+O contato público informado é **paduaculture@gmail.com**, sob a marca **Pádua.Culture**. Os rascunhos e o procedimento de ativação estão em [aceite-cadastro.md](aceite-cadastro.md). Antes de divulgar a loja, conferir e aprovar:
 
-- Contato público de atendimento e prazo habitual de resposta.
+- Rotina de atendimento pelo contato informado e prazo habitual de resposta.
 - Identificação comercial e informações de contato aplicáveis ao negócio.
 - Condições de frete: origem, preparação, prazo de transporte e acompanhamento.
 - Trocas, devoluções e cancelamentos: canal de solicitação, procedimento, prazos aplicáveis e forma de reembolso.

@@ -18,6 +18,7 @@
    ========================================================= */
 
 import { prisma } from "../../lib/prisma";
+import type { AceiteCadastroPreparado } from "../services/aceitePoliticasService";
 
 
 /* =========================================================
@@ -30,6 +31,7 @@ type CriarUsuarioData = {
   email: string;
   telefone?: string | null;
   senhaHash: string;
+  aceiteCadastro?: AceiteCadastroPreparado | null;
 };
 
 
@@ -66,6 +68,8 @@ export async function criarUsuario(
       email: dados.email,
       telefone: dados.telefone,
       senhaHash: dados.senhaHash,
+      // Escrita aninhada atômica: se o aceite falhar, o usuário não é criado.
+      ...(dados.aceiteCadastro ? { aceiteCadastro: { create: dados.aceiteCadastro } } : {}),
     },
 
 
