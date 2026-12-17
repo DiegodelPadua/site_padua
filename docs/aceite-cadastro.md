@@ -1,37 +1,48 @@
 # Termos e privacidade no cadastro
 
-Contato informado pelo responsável: paduaculture@gmail.com. Identificação pública informada: Pádua.Culture. Nenhum endereço residencial ou documento pessoal foi publicado.
+Identificação e contato informados pelo responsável: Pádua.Culture e paduaculture@gmail.com. Os dois textos foram revisados no painel e aprovados pelo responsável. Nenhum endereço residencial ou documento pessoal foi publicado.
 
-## Revisão e publicação
+[Termos de Uso](termos-de-uso.md) · [Política de Privacidade](politica-de-privacidade.md)
 
-O código é entregue com os textos como rascunho. `POLITICAS_CADASTRO_PUBLICADAS` fica ausente ou `false`. Enquanto isso, o cadastro e o login existentes continuam disponíveis sem a antiga caixa genérica que não abria documentos e não registrava aceite. Rascunhos não são apresentados como documentos aprovados aos clientes.
+## Ativação pelo deploy
 
-O responsável revisa os textos em `/admin/politicas` ou nos arquivos [Termos de Uso](termos-rascunho.md) e [Política de Privacidade](privacidade-rascunho.md). Conferir especialmente identificação comercial aplicável, rotina de atendimento, preparação/entrega, devoluções, prestadores efetivamente utilizados e tratamento de dados. Os textos devem refletir a operação; não são uma certificação de conformidade ou promessa de processo que ainda não exista.
+Não é mais necessário abrir VSCode, copiar credenciais ou configurar uma variável manualmente para esta ativação. A aprovação fica em `src/config/publicacaoPoliticas.ts`; a variável antiga `POLITICAS_CADASTRO_PUBLICADAS` deixou de controlar esta publicação. Os textos, seus hashes e suas versões não foram alterados na ativação.
 
-Depois da revisão e de eventuais ajustes, aplicar a migração e ativar a publicação. Nenhuma credencial de pagamento é alterada nesta tarefa.
+O `prebuild` e o `prestart` executam `scripts/preparar-politicas.cjs` usando a `DATABASE_URL` já configurada na hospedagem. O carregador oficial do Next respeita também os arquivos de ambiente de produção existentes. A URL e as credenciais não são impressas no log nem adicionadas ao GitHub.
 
-## Migração obrigatória antes da ativação
+1. Confere o conteúdo da migração aprovada por checksum fixo (normalizando LF/CRLF).
+2. Lê `_prisma_migrations`. Só permite executar `20261217_aceite_cadastro` quando todas as outras migrações do projeto estão concluídas.
+3. Se houver migração incompleta, outra migração pendente ou divergência do checksum alvo, interrompe a etapa sem executar migrações ou resolver histórico automaticamente.
+4. Executa o Prisma `migrate deploy` da própria instalação, com a configuração privada da hospedagem. Neste ponto o único arquivo pendente permitido é o da tabela de aceite.
+5. Confere o registro de conclusão e todas as colunas de `aceites_cadastro` com uma consulta `LIMIT 0`, sem ler dados de clientes. Só então permite continuar build/inicialização.
+6. Nos próximos builds/reinícios, apenas confere o histórico e as colunas, sem reaplicar a migração.
 
-Esta alteração cria `aceites_cadastro`, separada dos usuários. Não modifica suas colunas, não apaga dados e não atribui aceite a contas antigas. O Prisma Client gerado conhece a relação nova, mas o cadastro desativado não usa a tabela nova. A tela de clientes e a prévia administrativa tratam tabela ausente sem interromper as consultas existentes.
+O GitHub Actions nunca acessa o banco, mesmo se alguém configurar uma URL nesse ambiente. Um build sem `DATABASE_URL` ou sem rede para consultar o banco continua possível; a preparação será exigida na inicialização. O adiamento só ocorre antes de tentar qualquer migração. Pendência histórica conhecida ou falha após iniciar a migração interrompem a etapa. Na hospedagem, a inicialização falha se a conexão não estiver disponível. Esse comportamento evita iniciar uma versão nova com a tabela obrigatória ausente.
 
-No projeto atualizado, usando `DATABASE_URL` do banco correto da loja:
+Em caso de falha, verificar as linhas `[POLITICAS_DEPLOY]` nos logs da implantação. O script não faz reset, `db push`, baseline presumida, correção de migração com falha ou alteração de registros existentes. Uma pendência histórica inesperada exige diagnóstico específico; ela não é resolvida automaticamente. Novas migrações futuras precisam de revisão da etapa de deploy, que está limitada à migração aprovada desta funcionalidade.
 
-```sh
-git pull origin main
-npx prisma migrate deploy
-npx prisma generate
-npx prisma migrate status
-```
+## Tabela e comportamento
 
-Na Hostinger, somente depois de conferir os textos e aplicar a migração, definir:
+`aceites_cadastro` é uma tabela nova, separada dos usuários. A migração não modifica suas colunas, não apaga dados e não atribui aceite a contas antigas. O cadastro registra usuário e aceite na mesma criação aninhada do Prisma; se a escrita do aceite falhar, o usuário não é criado parcialmente.
 
-```text
-POLITICAS_CADASTRO_PUBLICADAS=true
-```
+- `/termos` e `/privacidade` apresentam os documentos aprovados. Os links também ficam no rodapé.
+- A caixa do cadastro começa desmarcada e contém aceite dos Termos de Uso e ciência da Política de Privacidade. Links abrem outra aba para preservar os campos preenchidos.
+- Não há autorização genérica de marketing, adesão automática a promoções ou novo banner de rastreamento.
+- Cliente envia booleano e versões. Servidor exige `true` e as versões atuais antes de consultar e-mail/criar conta. Versão antiga retorna 409; aceite ausente/falso/texto retorna 400.
+- Data, hashes SHA-256 e snapshots integrais são definidos pelo servidor, sem confiar em data, hash, conteúdo ou ID de usuário do navegador. IP e User-Agent não são coletados para esse registro.
+- Admin → Clientes → Ver cadastro mostra data e versões. Contas anteriores continuam sem registro, sem aceite retroativo; login e edição de dados não criam/renovam aceites.
+- Resposta do cadastro não inclui hash de senha nem snapshots do aceite.
 
-Fazer novo deploy/reiniciar o processo com a configuração atualizada. Não usar `db push` como substituto do histórico de migrações. Não executar comandos de reset no banco da loja.
+A versão muda quando o conteúdo ou a identificação/contato mudam. Os snapshots anteriores permanecem preservados no banco. Atualizações contratuais relevantes para usuários já cadastrados exigem processo próprio; este módulo registra somente o cadastro inicial.
 
-Para apenas conferir a tabela no SQL:
+## Conferência após a implantação
+
+1. Abrir `/termos`, `/privacidade` e Criar conta em janela nova.
+2. Conferir links, caixa desmarcada e bloqueio do envio sem aceite.
+3. Cadastrar uma conta da própria loja e conferir data/versões em Admin → Clientes → Ver cadastro.
+4. Conferir login de conta anterior, sem inventar registro antigo.
+
+Se necessário, o responsável pode conferir no SQL da hospedagem:
 
 ```sql
 SHOW TABLES LIKE 'aceites_cadastro';
@@ -41,26 +52,6 @@ ORDER BY id DESC
 LIMIT 10;
 ```
 
-O cadastro fica temporariamente indisponível se a configuração de publicação for inválida ou se a ativação ocorrer antes da tabela existir. O formulário de login continua disponível. Uma falha ao gravar o aceite não cria um usuário parcial, pois a escrita é aninhada à criação do usuário.
+## Validação
 
-## Fluxo publicado
-
-- `/termos` e `/privacidade` exibem documentos versionados, com o contato informado.
-- O cadastro apresenta uma caixa desmarcada: aceite dos Termos de Uso e ciência da Política de Privacidade. Links abrem outra aba para preservar o formulário.
-- Não há autorização genérica de marketing, adesão automática a promoções ou banner de cookies criado por esta tarefa.
-- Cliente envia booleano e versões. Servidor confere a publicação, aceite estritamente `true` e as versões atuais antes de consultar e-mail/criar conta.
-- Versão antiga devolve 409 e exige recarregar/ler os documentos atuais; ausência/falso/texto devolve 400. O navegador sozinho não decide o aceite.
-- Data, hashes SHA-256 e snapshots exatos do conteúdo são gerados no servidor. Não se coletam IP ou User-Agent para esse registro. Não se aceita data, hash, conteúdo ou ID de usuário fornecidos pelo cliente.
-- Registro atômico, único por usuário, vinculado por chave estrangeira. A resposta de cadastro não inclui hash de senha nem snapshots do aceite.
-- Admin → Clientes → Ver cadastro mostra data e versões registradas. Contas antigas mostram ausência de registro, sem fingir concordância retroativa. Login e alterações de conta não criam/renovam aceites.
-
-O hash e a versão mudam se o conteúdo ou a identificação/contato mudarem, mesmo que alguém esqueça de trocar o rótulo base da versão. Snapshots do cadastro anterior são preservados na tabela, sem depender do arquivo atual do repositório. Atualizações contratuais relevantes para usuários já cadastrados exigem processo próprio; este módulo registra somente o cadastro inicial.
-
-## Teste após ativar
-
-1. Abrir cadastro em janela nova. A caixa deve estar desmarcada e os dois documentos devem abrir.
-2. Tentar enviar sem marcar: não deve criar conta. Marcar, cadastrar uma conta de teste da própria loja e conferir o registro no detalhe administrativo do cliente.
-3. Conferir versão/data e verificar no SQL se desejado. O horário exibido no painel é São Paulo; armazenamento de datas segue o padrão da aplicação.
-4. Conferir login de uma conta anterior: deve continuar funcionando, sem inventar um aceite antigo.
-
-Validação de desenvolvimento: testes de serviço/controller/repository com banco/bcrypt simulados, comparação da migração com SQL gerado pelo Prisma sem conexão ao banco e teste do formulário real em navegador com fronteira HTTP simulada. Não há execução da migração no banco da Hostinger nesta tarefa.
+Testes usam fronteiras de banco/ferramenta simuladas para provar a limitação da migração, bloqueio de histórico inesperado, idempotência e validação após execução. Testes do cadastro cobrem aceite, versões, conteúdo/data do servidor e autorização. A validação local não acessa o banco da Hostinger; a execução real depende dos hooks da implantação com a conexão já existente no site. A conclusão deve ser conferida no log e no cadastro publicado, sem afirmar sucesso apenas por integrar o código.

@@ -1,4 +1,4 @@
-# Política de Privacidade — rascunho para revisão
+# Política de Privacidade
 
 Versão: 2026-12-v1-ca83a57fdab3
 

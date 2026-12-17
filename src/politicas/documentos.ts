@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { POLITICAS_APROVADAS } from "../config/publicacaoPoliticas";
 
 export type DocumentoPolitica = { titulo: string; versao: string; hash: string; conteudo: string; secoes: { titulo: string; paragrafos: string[] }[] };
 export const IDENTIFICACAO_LOJA = { nome: "Pádua.Culture", contato: "paduaculture@gmail.com" } as const;
@@ -83,8 +84,5 @@ export const politicaPrivacidade = documento("Política de Privacidade", [
   ] },
 ]);
 export function situacaoPublicacaoPoliticas() {
-  const valor = process.env.POLITICAS_CADASTRO_PUBLICADAS;
-  const publicadas = valor === "true";
-  const configuracaoInvalida = valor !== undefined && valor !== "" && valor !== "false" && valor !== "true";
-  return { publicadas, cadastroDisponivel: !configuracaoInvalida, configuracaoInvalida };
+  return { publicadas: POLITICAS_APROVADAS, cadastroDisponivel: true, configuracaoInvalida: false };
 }
