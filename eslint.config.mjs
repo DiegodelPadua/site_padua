@@ -6,8 +6,8 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    files: ["tests/**/*.cjs"],
-    // O runner nativo do Node e o carregador isolado usam CommonJS.
+    files: ["tests/**/*.cjs", "scripts/**/*.cjs"],
+    // Testes e hooks de deploy executados diretamente pelo Node usam CommonJS.
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   // Override default ignores of eslint-config-next.

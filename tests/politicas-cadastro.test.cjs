@@ -5,11 +5,13 @@ const fs = require('node:fs');
 const load = require('./load-ts.cjs');
 const caminho = 'src/services/aceitePoliticasService.ts';
 const publicadas = { POLITICAS_CADASTRO_PUBLICADAS: 'true' };
+const rascunho = { '../config/publicacaoPoliticas': { POLITICAS_APROVADAS: false } };
 const documentos = load('src/politicas/documentos.ts');
 const aceite = { aceitePoliticas: true, termosVersao: documentos.termosUso.versao, privacidadeVersao: documentos.politicaPrivacidade.versao };
 const usuario = { nome: 'Cliente', sobrenome: 'Teste', email: 'cliente@example.invalid', senha: 'senha1234' };
 function auth(env = {}, chamadas = []) {
   return load('src/services/authService.ts', { env, mocks: {
+    '../config/publicacaoPoliticas': { POLITICAS_APROVADAS: env.POLITICAS_CADASTRO_PUBLICADAS === 'true' },
     '../repositories/usuarioRepository': {
       buscarUsuarioPorEmail: async () => { chamadas.push('buscar'); return null; },
       criarUsuario: async dados => { chamadas.push(dados); return { id: 3 }; },
@@ -26,7 +28,7 @@ test('documentos versionados incluem contato público e hash integral do conteú
   }
 });
 test('rascunhos não exigem aceite nem registram concordância inexistente', async () => {
-  const s = load(caminho);
+  const s = load(caminho, { mocks: rascunho });
   assert.equal(s.prepararAceiteCadastro({}), null);
   assert.throws(() => s.prepararAceiteCadastro(aceite), e => e.status === 409);
   const chamadas = [];
@@ -56,10 +58,11 @@ test('servidor define data, hashes e snapshots sem confiar nos valores enviados'
   assert.equal(r.privacidadeHash, documentos.politicaPrivacidade.hash);
   assert.equal(r.usuarioId, undefined);
 });
-test('publicação mal configurada bloqueia só novos cadastros', async () => {
-  const chamadas = [];
-  await assert.rejects(() => auth({ POLITICAS_CADASTRO_PUBLICADAS: 'TRUE' }, chamadas).cadastrarUsuario(usuario), e => e.status === 503);
-  assert.equal(chamadas.length, 0);
+test('publicação aprovada é controlada pelo código, sem configuração manual na hospedagem', () => {
+  for (const valor of [undefined, 'false', 'TRUE']) {
+    const docs = load('src/politicas/documentos.ts', { env: { POLITICAS_CADASTRO_PUBLICADAS: valor } });
+    assert.equal(docs.situacaoPublicacaoPoliticas().publicadas, true);
+  }
 });
 test('cadastro com aceite válido entrega snapshots e data ao repository', async () => {
   const chamadas = [];
@@ -91,12 +94,12 @@ test('migração é aditiva, não cria aceites retroativos nem modifica coluna d
   assert.doesNotMatch(sql, /ALTER TABLE `usuarios`/);
 });
 test('páginas públicas não exibem rascunhos e login permanece sem exigir termos', async () => {
-  const mocks = { 'next/navigation': { notFound: () => { throw new Error('NAO_PUBLICADO'); } }, './politicas.css': {} };
+  const mocks = { ...rascunho, 'next/navigation': { notFound: () => { throw new Error('NAO_PUBLICADO'); } }, './politicas.css': {} };
   for (const slug of ['termos', 'privacidade']) {
     const page = load(`app/${slug}/page.tsx`, { mocks });
     await assert.rejects(() => page.default({ searchParams: Promise.resolve({}) }), /NAO_PUBLICADO/);
   }
-  const page = load('app/login/page.tsx', { mocks: { './LoginForm': { default: () => null }, '../../lib/prisma': { prisma: {} } } });
+  const page = load('app/login/page.tsx', { mocks: { ...rascunho, './LoginForm': { default: () => null }, '../../lib/prisma': { prisma: {} } } });
   const r = await page.default();
   assert.equal(r.props.cadastroDisponivel, true); assert.equal(r.props.politicas, null);
 });

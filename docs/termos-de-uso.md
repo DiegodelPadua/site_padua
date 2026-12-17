@@ -1,4 +1,4 @@
-# Termos de Uso — rascunho para revisão
+# Termos de Uso
 
 Versão: 2026-12-v1-e8d04383ad37
 
