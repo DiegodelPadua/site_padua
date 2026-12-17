@@ -49,3 +49,5 @@ As versões antigas dos pacotes visíveis na captura foram substituídas. Zero a
 4. Reanalisar as dependências no painel da hospedagem.
 
 A CI passa a executar `npm run audit:dependencies` como etapa bloqueante para alertas moderados, altos e críticos conhecidos pela base npm. Os problemas de lint de componentes documentados na revisão anterior são uma verificação separada e não foram ocultados por esta atualização.
+
+Atualização de 17/12/2026: a auditoria da CI identificou o aviso GHSA-rfgr-cjwv-66j6 em versões transitivas de `semver`. O lockfile foi atualizado para `semver` 6.3.2 e 7.8.6, mantendo as respectivas versões principais e sem alterar dependências diretas. A auditoria completa deve continuar sendo executada em cada publicação.
