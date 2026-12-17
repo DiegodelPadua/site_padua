@@ -1,7 +1,12 @@
 
 import Link from "next/link";
+import type { Metadata } from "next";
+import "./gestao.css";
+
 import { redirect } from "next/navigation";
 import { verificarAdministrador } from "../../src/utils/adminAuth";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /* =========================================================
    PÁDUA CULTURE — LAYOUT ADMINISTRATIVO
@@ -106,6 +111,12 @@ export default async function AdminLayout({
             >
               PEDIDOS
             </Link>
+
+            {["clientes", "estoque", "relatorios", "faturamento"].map((modulo) => (
+              <Link key={modulo} href={`/admin/${modulo}`} style={estiloLink}>
+                {modulo === "relatorios" ? "RELATÓRIOS" : modulo.toUpperCase()}
+              </Link>
+            ))}
 
             <Link
               href="/"

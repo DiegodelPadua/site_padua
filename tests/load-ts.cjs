@@ -35,7 +35,7 @@ module.exports = function loadTs(file, options = {}) {
     const context = vm.createContext({
       module: compiledModule, exports: compiledModule.exports, require: localRequire,
       process: { env: { ...(options.env || {}) } },
-      Buffer, URL, Request, Response, Headers, AbortSignal, AbortController,
+      Buffer, URL, URLSearchParams, Request, Response, Headers, AbortSignal, AbortController,
       TextEncoder, TextDecoder, Uint8Array, setTimeout, clearTimeout,
       console: { ...console, warn() {}, error() {} },
       fetch: options.fetch || (() => { throw new Error('HTTP externo não autorizado no teste.'); }),

@@ -90,8 +90,10 @@ Não há dados comerciais inventados ou políticas tratadas como aprovadas nesta
 ## Pode ficar para depois
 
 - Compra automática de etiquetas do Melhor Envio.
-- Relatórios financeiros e módulo separado de clientes.
+- Emissão fiscal, custos/taxas e conciliação do saldo disponível do provedor.
 - Integração automática de rastreamento e notificações por e-mail.
 - Limpeza de componentes React e otimização das imagens sinalizadas pelo lint.
+
+Clientes, estoque, relatórios gerenciais e faturamento foram disponibilizados no painel; consulte [gestao-administrativa.md](gestao-administrativa.md) para critérios e limites.
 
 As reservas com cobrança em andamento não devem ser liberadas só pelo relógio: consultar e conciliar o provedor antes. Os caminhos administrativos existentes atendem essa conferência manual no início da operação.
