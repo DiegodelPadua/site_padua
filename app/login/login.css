@@ -298,3 +298,10 @@
       gap: 20px;
     }
   }
+.loginPage .terms a { text-decoration: underline; text-underline-offset: 3px; }
+.loginPage .terms input { flex: 0 0 auto; }
+.loginPage .terms { align-items: flex-start; line-height: 1.7; }
+.loginPage .terms a:focus-visible, .loginPage .terms input:focus-visible { outline: 2px solid #855d27; outline-offset: 4px; }
+.loginPage button:disabled { opacity: 0.6; cursor: wait; }
+
+.loginPage .terms span { font-size: 13px; letter-spacing: 0; font-weight: 400; }

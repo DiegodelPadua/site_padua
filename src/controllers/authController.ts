@@ -117,6 +117,9 @@ export async function cadastrarUsuarioController(
         email: body.email,
         telefone: body.telefone,
         senha: body.senha,
+        aceitePoliticas: body.aceitePoliticas,
+        termosVersao: body.termosVersao,
+        privacidadeVersao: body.privacidadeVersao,
       });
 
 
@@ -167,10 +170,14 @@ export async function cadastrarUsuarioController(
        internos da aplicação para o cliente.
        ===================================================== */
 
-    console.error(
-      "[AUTH CONTROLLER] Erro ao cadastrar usuário:",
-      error
-    );
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      return responderAuth({ erro: "Já existe uma conta com este e-mail." }, { status: 409 });
+    }
+    if (error && typeof error === "object" && "code" in error && error.code === "P2021") {
+      return responderAuth({ erro: "O cadastro está temporariamente indisponível. Tente novamente mais tarde." }, { status: 503 });
+    }
+    // Não registra corpo da requisição, dados cadastrais ou credenciais.
+    console.error("[AUTH CONTROLLER] Falha ao cadastrar usuário.");
 
     return responderAuth(
       {

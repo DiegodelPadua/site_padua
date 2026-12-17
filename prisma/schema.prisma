@@ -17,6 +17,7 @@ model Usuario {
   criadoEm     DateTime   @default(now())
   atualizadoEm DateTime   @updatedAt
   versaoSessao Int        @default(1)
+  aceiteCadastro AceiteCadastro?
   carrinho     Carrinho?
   enderecos    Endereco[]
   pedidos      Pedido[]
@@ -483,4 +484,20 @@ model ReembolsoCancelamento {
 
   @@index([status, criadoEm])
   @@map("reembolsos_cancelamento")
+}
+// Evidência do cadastro; não representa consentimento para publicidade.
+// Contas anteriores não recebem aceite retroativo.
+model AceiteCadastro {
+  id                  Int      @id @default(autoincrement())
+  usuarioId           Int      @unique
+  termosVersao        String   @db.VarChar(64)
+  privacidadeVersao   String   @db.VarChar(64)
+  termosHash          String   @db.Char(64)
+  privacidadeHash     String   @db.Char(64)
+  termosConteudo      String   @db.LongText
+  privacidadeConteudo String   @db.LongText
+  aceitoEm            DateTime @default(now())
+  usuario             Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("aceites_cadastro")
 }
