@@ -14,13 +14,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  applicationName: "PáduaCulture",
+  applicationName: "Pádua.Culture",
   metadataBase: new URL("https://paduaculture.com.br"),
   title: {
-    default: "PáduaCulture",
-    template: "%s | PáduaCulture",
+    default: "Pádua.Culture",
+    template: "%s | Pádua.Culture",
   },
-  description: "Conheça as peças da PáduaCulture e compre na loja oficial.",
+  description: "Conheça as peças da Pádua.Culture e compre na loja oficial.",
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Pádua.Culture",
+    title: "Pádua.Culture",
+    description: "Conheça as peças da Pádua.Culture e compre na loja oficial.",
+  },
+  twitter: {
+    card: "summary",
+    title: "Pádua.Culture",
+    description: "Conheça as peças da Pádua.Culture e compre na loja oficial.",
+  },
 };
 
 // Define explicitamente o tipo das propriedades do layout principal.
